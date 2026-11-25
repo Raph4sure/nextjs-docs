@@ -1,30 +1,136 @@
 // src/lib/tasks-service.ts
 import { db } from "@/db";
 import { taskTable } from "@/db/schema";
-import { insertTaskSchema, type InsertTaskInput } from "@/lib/validation/tasks";
+import {
+  insertTaskSchema,
+  updateTaskSchema,
+  type InsertTaskInput,
+  UpdateTaskInput,
+} from "@/lib/validation/tasks";
+import { desc, eq } from "drizzle-orm";
+import z from "zod";
 
 export async function validateAndCreateTask(rawInput: unknown) {
-    const parsed = insertTaskSchema.safeParse(rawInput);
+  const parsed = insertTaskSchema.safeParse(rawInput);
 
-    if (!parsed.success) {
-        return {
-            ok: false as const,
-            errors: parsed.error.flatten().fieldErrors,
-        };
-    }
-
-    const data: InsertTaskInput = parsed.data;
-
-    const [created] = await db
-        .insert(taskTable)
-        .values({
-            title: data.title,
-            description: data.description || null,
-        })
-        .returning();
-
+  if (!parsed.success) {
     return {
-        ok: true as const,
-        task: created,
+      ok: false as const,
+      errors: parsed.error.flatten().fieldErrors,
     };
+  }
+
+  const data: InsertTaskInput = parsed.data;
+
+  const [created] = await db
+    .insert(taskTable)
+    .values({
+      title: data.title,
+      description: data.description || null,
+    })
+    .returning();
+
+  return {
+    ok: true as const,
+    task: created,
+  };
+}
+
+export async function validateAndUpdateTask(rawInput: unknown) {
+  const parsed = updateTaskSchema.safeParse(rawInput);
+
+  if (!parsed.success) {
+    return {
+      ok: false as const,
+      errors: parsed.error.flatten().fieldErrors,
+    };
+  }
+
+  const data: UpdateTaskInput = parsed.data;
+  const updates: Partial<typeof taskTable.$inferInsert> = {};
+  if (data.title !== undefined) {
+    updates.title = data.title;
+  }
+  if (data.description !== undefined) {
+    updates.description = data.description || null;
+  }
+  if (data.completed !== undefined) {
+    updates.completed = data.completed;
+  }
+  const [updating] = await db
+    .update(taskTable)
+    .set(updates)
+    .where(eq(taskTable.id, data.id))
+    .returning();
+
+  if (!updating) {
+    return {
+      ok: false as const,
+      errors: { id: ["Task not found"] },
+    };
+  }
+
+  return {
+    ok: true as const,
+    task: updating,
+  };
+}
+
+// validating url query or user rawInput
+
+const taskIdSchema = z.coerce.number().int().positive("Invalid task ID");
+const taskFilterSchema = z.enum(["all", "completed", "pending"]).default("all");
+
+export async function getTasks(rawFilter?: unknown) {
+  const parsedFilter = taskFilterSchema.safeParse(rawFilter ?? "all");
+  const filter = parsedFilter.success ? parsedFilter.data : "all";
+
+  if (filter === "completed") {
+    return db
+      .select()
+      .from(taskTable)
+      .where(eq(taskTable.completed, true))
+      .orderBy(desc(taskTable.createdAt));
+  }
+
+  if (filter === "pending") {
+    return db
+      .select()
+      .from(taskTable)
+      .where(eq(taskTable.completed, false))
+      .orderBy(desc(taskTable.createdAt));
+  }
+  return db.select().from(taskTable).orderBy(desc(taskTable.createdAt));
+}
+
+export async function getTaskById(rawId: unknown) {
+  const parsedId = taskIdSchema.safeParse(rawId);
+
+  if (!parsedId.success) {
+    return null;
+  }
+
+  const [task] = await db
+    .select()
+    .from(taskTable)
+    .where(eq(taskTable.id, parsedId.data))
+    .limit(1);
+
+  return task ?? null;
+}
+
+
+const deleteIdSchema = z.coerce.number().int().positive("Invalid task ID");
+
+export async function deleteTaskById(rawId: unknown) {
+  const parsedId = deleteIdSchema.safeParse(rawId);
+
+  if (!parsedId.success) {
+    return null;
+  }
+
+  const [deleteTask] = await db.delete(taskTable).where(eq(taskTable.id, parsedId.data)).returning();
+
+  return deleteTask ?? null;
+  
 }
