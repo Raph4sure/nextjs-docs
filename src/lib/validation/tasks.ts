@@ -35,5 +35,5 @@ export const updateTaskSchema = insertTaskSchema.partial().extend({
     id: z.coerce.number().int().positive("Invalid task ID"),
 });
 
-export type InsertTaskInput = z.infer<typeof insertTaskSchema>;
-export type UpdateTaskInput = z.infer<typeof updateTaskSchema>;
+export type InsertTaskInputType = z.infer<typeof insertTaskSchema>;
+export type UpdateTaskInputType = z.infer<typeof updateTaskSchema>;
