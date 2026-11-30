@@ -8,5 +8,5 @@ export const taskTable = pgTable("tasks", {
     createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 
-export type Task = typeof taskTable.$inferSelect;
-export type NewTask = typeof taskTable.$inferInsert;
+// export type Task = typeof taskTable.$inferSelect;
+// export type NewTask = typeof taskTable.$inferInsert;
