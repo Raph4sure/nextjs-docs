@@ -6,7 +6,6 @@ export type FetchTaskByIdProps = {
   params: Promise<{ taskId: string }>;
 };
 
-
 export default async function fetchTaskById({ params }: FetchTaskByIdProps) {
   const { taskId } = await params;
 
