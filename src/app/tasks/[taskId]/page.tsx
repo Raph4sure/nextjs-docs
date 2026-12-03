@@ -1,25 +1,36 @@
+import { getTaskById } from "@/lib/tasks-service";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { getTaskById } from "@/lib/tasks-service";
+import { Suspense } from "react";
 
 export type FetchTaskByIdProps = {
-  params: Promise<{ taskId: string }>;
+    params: Promise<{ taskId: string }>;
 };
 
-export default async function fetchTaskById({ params }: FetchTaskByIdProps) {
-  const { taskId } = await params;
+async function GetTaskById({ params }: FetchTaskByIdProps) {
+    const { taskId } = await params;
 
-  const task = await getTaskById(taskId);
+    const task = await getTaskById(taskId);
 
-  if (!task) {
-    notFound();
-  }
+    if (!task) {
+        notFound();
+    }
 
-  return (
-    <div>
-      <h2>{task.title}</h2>
-      <h2>{task.description ?? "No Description"}</h2>
-      <Link href="/tasks">Return Back to Task</Link>
-    </div>
-  );
+    return (
+        <div>
+            <h2>Title: {task.title}</h2>
+            <p>Description: {task.description ?? "No Description"}</p>
+            <p>Completion Status: {task.completed ? "completed" : "pending"}</p>
+
+            <Link href="/tasks">Return Back to all Task</Link>
+        </div>
+    );
+}
+
+export default function fetchTaskById({ params }: FetchTaskByIdProps) {
+    return (
+        <Suspense fallback={<p>loading...</p>}>
+            <GetTaskById params={params} />
+        </Suspense>
+    );
 }
